@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 
 import { Button, Card, Input } from "@stellar/design-system";
 
-import { stroopsToUnits, unitsToStroops, validateAmount } from "@/helpers/vault";
+import { unitsToStroopsWithDecimals, validateAmount } from "@/helpers/vault";
 
 /**
  * Moves tokens from the admin's account into the vault.
@@ -23,28 +23,49 @@ export const FundVaultForm = ({
   isBusy,
   isDisabled,
   disabledReason,
+  tokenDecimals,
 }: {
-  /** Receives the validated amount in stroops. */
+  /** Receives the validated amount in base units for the token's own decimals. */
   onSubmit: (amountStroops: bigint) => void;
   isBusy: boolean;
   isDisabled: boolean;
   disabledReason?: string;
+  /**
+   * The vault's own token decimals, from the overview response — never
+   * refetched or hardcoded here. Null when the backend has not read it yet
+   * (VAULT_DESIGN.md §11): funding is disabled in that case, rather than
+   * guessing 7 and risking an amount that is off by a power of ten.
+   */
+  tokenDecimals: number | null;
 }) => {
   const [amount, setAmount] = useState("");
   const [error, setError] = useState<string | null>(null);
   const inputId = useId();
 
+  const decimalsUnknown = tokenDecimals === null;
+  const disabled = isDisabled || isBusy || decimalsUnknown;
+  const reason = decimalsUnknown
+    ? "The token's decimal places aren't known yet, so amounts can't be converted safely. Funding is disabled until the backend reports them."
+    : disabledReason;
+
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    const validation = validateAmount(amount);
+    if (tokenDecimals === null) {
+      // Unreachable in practice: the field and button are disabled whenever
+      // decimals are unknown. Kept as a guard rather than asserting, so a
+      // future caller that forgets to check `disabled` fails safe.
+      return;
+    }
+
+    const validation = validateAmount(amount, tokenDecimals);
 
     if (!validation.isValid) {
       setError(validation.message);
       return;
     }
     setError(null);
-    onSubmit(unitsToStroops(amount));
+    onSubmit(unitsToStroopsWithDecimals(amount, tokenDecimals));
   };
 
   return (
@@ -70,25 +91,16 @@ export const FundVaultForm = ({
           }}
           error={error ?? undefined}
           isError={Boolean(error)}
-          note="Up to 7 decimal places."
-          disabled={isDisabled || isBusy}
+          note={decimalsUnknown ? undefined : `Up to ${tokenDecimals} decimal places.`}
+          disabled={disabled}
         />
 
-        <Button
-          type="submit"
-          variant="primary"
-          size="md"
-          isLoading={isBusy}
-          disabled={isDisabled || isBusy}
-        >
+        <Button type="submit" variant="primary" size="md" isLoading={isBusy} disabled={disabled}>
           Review funding
         </Button>
 
-        {isDisabled && disabledReason ? <p role="note">{disabledReason}</p> : null}
+        {disabled && reason ? <p role="note">{reason}</p> : null}
       </form>
     </Card>
   );
 };
-
-/** Exported for the table's footer total, which formats the same way. */
-export const formatUnits = stroopsToUnits;

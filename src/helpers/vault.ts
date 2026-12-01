@@ -2,7 +2,6 @@ import { StrKey } from "@stellar/stellar-sdk";
 
 import {
   ASSET_DECIMALS,
-  STROOPS_PER_UNIT,
   ZERO_STROOPS,
   vaultTokenDecimalsOverride,
   vaultTokenSymbolOverride,
@@ -42,12 +41,19 @@ export const validateRecipientAddress = (value: string): FieldValidation => {
 };
 
 /**
- * Validates a decimal amount string.
+ * Validates a decimal amount string against a token's own decimals.
  *
- * Rejects more than 7 decimal places rather than rounding, because rounding a
- * disbursement amount silently changes what a recipient is owed.
+ * Rejects more decimal places than the token supports rather than rounding,
+ * because rounding a disbursement amount silently changes what a recipient
+ * is owed. `decimals` is required, not defaulted: a caller that does not yet
+ * know the token's decimals must not validate (or submit) at all — see
+ * `FundVaultForm`, which disables the field in that case instead of guessing.
  */
-export const validateAmount = (value: string, available?: bigint): FieldValidation => {
+export const validateAmount = (
+  value: string,
+  decimals: number,
+  available?: bigint,
+): FieldValidation => {
   const amount = value.trim();
 
   if (!amount) {
@@ -58,13 +64,13 @@ export const validateAmount = (value: string, available?: bigint): FieldValidati
   }
 
   const [, fraction = ""] = amount.split(".");
-  if (fraction.length > ASSET_DECIMALS) {
-    return invalid(`At most ${ASSET_DECIMALS} decimal places are supported.`);
+  if (fraction.length > decimals) {
+    return invalid(`At most ${decimals} decimal places are supported.`);
   }
 
   let stroops: bigint;
   try {
-    stroops = unitsToStroops(amount);
+    stroops = unitsToStroopsWithDecimals(amount, decimals);
   } catch {
     return invalid("Enter a valid amount.");
   }
@@ -73,44 +79,37 @@ export const validateAmount = (value: string, available?: bigint): FieldValidati
     return invalid("Amount must be greater than zero.");
   }
   if (available !== undefined && stroops > available) {
-    return invalid(`Amount exceeds the ${stroopsToUnits(available)} available.`);
+    return invalid(
+      `Amount exceeds the ${stroopsToUnitsWithDecimals(available, decimals)} available.`,
+    );
   }
   return valid;
 };
 
 /**
- * Converts a decimal unit string to `i128` stroops.
+ * Converts a decimal unit string to base units (stroops for a 7-decimal
+ * asset, but exact for any decimals count a token reports).
  *
  * Done with BigInt string manipulation rather than floating point: `0.1 * 1e7`
- * is not exactly 1000000 in IEEE-754, and an off-by-one stroop on a
+ * is not exactly 1000000 in IEEE-754, and an off-by-one base unit on a
  * disbursement is a real accounting error.
  */
-export const unitsToStroops = (value: string): bigint => {
+export const unitsToStroopsWithDecimals = (value: string, decimals: number): bigint => {
   const [whole, fraction = ""] = value.trim().split(".");
-  const padded = fraction.padEnd(ASSET_DECIMALS, "0").slice(0, ASSET_DECIMALS);
-  return BigInt(whole || "0") * STROOPS_PER_UNIT + BigInt(padded || "0");
+  const padded = fraction.padEnd(decimals, "0").slice(0, decimals);
+  const unit = BigInt(10) ** BigInt(decimals);
+  return BigInt(whole || "0") * unit + BigInt(padded || "0");
 };
 
-/** Converts `i128` stroops to a trimmed decimal unit string. */
-export const stroopsToUnits = (stroops: bigint): string => {
-  const isNegative = stroops < ZERO_STROOPS;
-  const absolute = isNegative ? -stroops : stroops;
-
-  const whole = absolute / STROOPS_PER_UNIT;
-  const fraction = (absolute % STROOPS_PER_UNIT).toString().padStart(ASSET_DECIMALS, "0");
-  const trimmed = fraction.replace(/0+$/, "");
-
-  return `${isNegative ? "-" : ""}${whole}${trimmed ? `.${trimmed}` : ""}`;
-};
+/** {@link unitsToStroopsWithDecimals} fixed to this app's on-chain convention of 7 decimals. */
+export const unitsToStroops = (value: string): bigint =>
+  unitsToStroopsWithDecimals(value, ASSET_DECIMALS);
 
 /**
- * Converts stroops to a trimmed decimal unit string for an arbitrary decimals
- * count, the same way {@link stroopsToUnits} does for the fixed 7-decimal
- * case the fund/claim forms use. Kept separate from that function rather than
- * generalising it in place, because that one's 7 is this app's own on-chain
- * convention for building transactions, not a fact about an arbitrary token.
+ * Converts base units to a trimmed decimal unit string for an arbitrary
+ * decimals count — the token's own, when known, rather than an assumed 7.
  */
-const stroopsToUnitsWithDecimals = (stroops: bigint, decimals: number): string => {
+export const stroopsToUnitsWithDecimals = (stroops: bigint, decimals: number): string => {
   const isNegative = stroops < ZERO_STROOPS;
   const absolute = isNegative ? -stroops : stroops;
 
@@ -122,12 +121,38 @@ const stroopsToUnitsWithDecimals = (stroops: bigint, decimals: number): string =
   return `${isNegative ? "-" : ""}${whole}${trimmed ? `.${trimmed}` : ""}`;
 };
 
+/** {@link stroopsToUnitsWithDecimals} fixed to this app's on-chain convention of 7 decimals. */
+export const stroopsToUnits = (stroops: bigint): string =>
+  stroopsToUnitsWithDecimals(stroops, ASSET_DECIMALS);
+
 /** What to show for a vault amount, and why, when the token isn't fully known. */
 export type VaultAmountDisplay = {
   /** The amount, with a unit suffix only when a symbol is known. */
   text: string;
   /** Set when something about the token had to be guessed or is missing. */
   note: string | null;
+};
+
+/**
+ * Resolves the token's decimals/symbol against the env fallbacks, and the
+ * note that choice implies. Shared by {@link formatVaultAmount} (one amount
+ * at a time) and {@link vaultAmountNote} (a caller, such as a table of many
+ * rows, that wants the explanation once rather than repeated per row).
+ */
+const resolveVaultToken = (
+  apiDecimals: number | null,
+  apiSymbol: string | null,
+): { decimals: number | null; symbol: string | null; note: string | null } => {
+  const decimals = apiDecimals ?? vaultTokenDecimalsOverride;
+  const symbol = apiSymbol ?? vaultTokenSymbolOverride;
+  const note =
+    decimals === null
+      ? "Token details are unavailable."
+      : symbol === null
+        ? "Token symbol is unavailable."
+        : null;
+
+  return { decimals, symbol, note };
 };
 
 /**
@@ -149,18 +174,26 @@ export const formatVaultAmount = (
   apiDecimals: number | null,
   apiSymbol: string | null,
 ): VaultAmountDisplay => {
-  const decimals = apiDecimals ?? vaultTokenDecimalsOverride;
-  const symbol = apiSymbol ?? vaultTokenSymbolOverride;
+  const { decimals, symbol, note } = resolveVaultToken(apiDecimals, apiSymbol);
 
   if (decimals === null) {
-    return { text: stroops.toString(), note: "Token details are unavailable." };
+    return { text: stroops.toString(), note };
   }
 
   const units = stroopsToUnitsWithDecimals(stroops, decimals);
-  return symbol === null
-    ? { text: units, note: "Token symbol is unavailable." }
-    : { text: `${units} ${symbol}`, note: null };
+  return { text: symbol === null ? units : `${units} ${symbol}`, note };
 };
+
+/**
+ * The note {@link formatVaultAmount} would attach to any amount for this
+ * token, on its own: every amount in one vault shares the same decimals and
+ * symbol, so a caller showing many amounts (a table of allocations) can ask
+ * for this once instead of getting the same note back from every row.
+ */
+export const vaultAmountNote = (
+  apiDecimals: number | null,
+  apiSymbol: string | null,
+): string | null => resolveVaultToken(apiDecimals, apiSymbol).note;
 
 /** Shortens an address for display, keeping enough to be recognisable. */
 export const truncateAddress = (address: string, visible = 4): string =>

@@ -45,17 +45,8 @@ export const vaultTokenDecimalsOverride: number | null = (() => {
   return Number.isInteger(parsed) && parsed >= 0 ? parsed : null;
 })();
 
-/**
- * Stroops per unit for a 7-decimal Stellar asset. Vault amounts are `i128`
- * stroops on-chain but are entered and displayed as decimal units.
- *
- * Built with `BigInt()` rather than a `10_000_000n` literal because this
- * project targets ES2017, where BigInt literals are not available. The bigint
- * *type* is fine — only the `n` suffix is rejected.
- */
-export const STROOPS_PER_UNIT = BigInt(10_000_000);
-
-/** Zero as a bigint, for the same ES2017 reason. */
+/** Zero as a bigint. Built with `BigInt()` rather than a `0n` literal because
+ * this project targets ES2017, where BigInt literals are not available. */
 export const ZERO_STROOPS = BigInt(0);
 
 /** Decimal places a 7-decimal Stellar asset supports. */
