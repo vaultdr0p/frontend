@@ -22,6 +22,11 @@ declare global {
       // the generated contract bindings are used, so local dev needs no setup.
       VAULT_CONTRACT_ID?: string;
       VAULT_NETWORK_PASSPHRASE?: string;
+      // The vault overview response has no symbol field, only `token`, a
+      // contract/account address (see VAULT_DESIGN.md's openapi spec and the
+      // contract's own `VaultConfig.token: Address`) — there is nowhere to
+      // read a symbol from, so this is the one place to override it.
+      VAULT_TOKEN_SYMBOL?: string;
 
       USE_SSO?: boolean;
       OIDC_AUTHORITY?: string;
@@ -64,6 +69,8 @@ const generateEnvConfig = async () => {
       process?.env?.REACT_APP_VAULT_NETWORK_PASSPHRASE ||
       window?._env_?.VAULT_NETWORK_PASSPHRASE ||
       "",
+    VAULT_TOKEN_SYMBOL:
+      process?.env?.REACT_APP_VAULT_TOKEN_SYMBOL || window?._env_?.VAULT_TOKEN_SYMBOL || "",
     USE_SSO: Boolean(process?.env?.REACT_APP_USE_SSO || window?._env_?.USE_SSO),
     OIDC_AUTHORITY: process?.env?.REACT_APP_OIDC_AUTHORITY || window?._env_?.OIDC_AUTHORITY,
     OIDC_CLIENT_ID: process?.env?.REACT_APP_OIDC_CLIENT_ID || window?._env_?.OIDC_CLIENT_ID,
@@ -86,6 +93,7 @@ export const {
   SINGLE_TENANT_MODE,
   VAULT_CONTRACT_ID,
   VAULT_NETWORK_PASSPHRASE,
+  VAULT_TOKEN_SYMBOL,
   USE_SSO,
   OIDC_AUTHORITY,
   OIDC_CLIENT_ID,

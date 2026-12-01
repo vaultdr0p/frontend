@@ -154,38 +154,54 @@ describe("IndexerStatusBanner", () => {
       degradedReason: "start ledger outside the retention window",
     };
 
-    it("states the gap bounds", () => {
+    // The point of the banner: a reader must come away knowing the history is
+    // incomplete *and* that the money figures are still trustworthy — in at
+    // most two sentences, with no raw ledger numbers outside the details.
+    it("states the visible banner in two calm sentences, with no raw ledger numbers", () => {
       render(<IndexerStatusBanner indexer={degraded} />);
 
       expect(screen.getByText(/history is missing/i)).toBeInTheDocument();
-      expect(screen.getByText("1,000")).toBeInTheDocument();
-      expect(screen.getByText("1,500")).toBeInTheDocument();
+      const visible = screen.getByText(/totals are refreshed from the contract/i);
+      expect(visible.textContent?.match(/[.!?](?:\s|$)/g)?.length).toBeLessThanOrEqual(2);
+      expect(visible).toHaveTextContent(/are correct/i);
+      expect(visible).toHaveTextContent(/may be missing entries/i);
+      expect(visible).not.toHaveTextContent("1,000");
+      expect(visible).not.toHaveTextContent("1,500");
     });
 
-    // The point of the banner: a reader must come away knowing the history is
-    // incomplete *and* that the money figures are still trustworthy.
-    it("explains the consequence in plain language", () => {
+    it("puts the gap bounds behind a collapsed details element", () => {
       render(<IndexerStatusBanner indexer={degraded} />);
 
-      expect(screen.getByText(/501 ledgers/)).toBeInTheDocument();
-      expect(screen.getByText(/cannot be recovered/i)).toBeInTheDocument();
-      expect(screen.getByText(/still correct/i)).toBeInTheDocument();
+      const details = screen.getByText("Technical details").closest("details");
+      expect(details).not.toBeNull();
+      expect(details).toHaveTextContent("1,000");
+      expect(details).toHaveTextContent("1,500");
+      expect(details).toHaveTextContent(/501 ledgers/);
+      expect(details).toHaveTextContent(/cannot be recovered/i);
     });
 
-    it("reports the backend's reason when given one", () => {
+    it("reports the backend's real degraded_reason inside the details", () => {
       render(<IndexerStatusBanner indexer={degraded} />);
 
-      expect(screen.getByText(/start ledger outside the retention window/i)).toBeInTheDocument();
+      const details = screen.getByText("Technical details").closest("details");
+      expect(details).toHaveTextContent("start ledger outside the retention window");
     });
 
-    it("still explains itself when the bounds are unknown", () => {
+    it("falls back to a safe generic message when no reason was given", () => {
+      render(<IndexerStatusBanner indexer={{ ...degraded, degradedReason: null }} />);
+
+      const details = screen.getByText("Technical details").closest("details");
+      expect(details).toHaveTextContent(/did not report a specific reason/i);
+    });
+
+    it("still explains itself when the bounds are unknown, inventing no numbers", () => {
       render(
         <IndexerStatusBanner indexer={{ ...degraded, gapFromLedger: null, gapToLedger: null }} />,
       );
 
-      expect(screen.getByText(/could not be read/i)).toBeInTheDocument();
-      // No bounds means no ledger numbers invented.
-      expect(screen.queryByText(/between ledger/i)).not.toBeInTheDocument();
+      expect(screen.getByText(/earlier in this vault's history/i)).toBeInTheDocument();
+      const details = screen.getByText("Technical details").closest("details");
+      expect(details).not.toHaveTextContent(/ledgers .* were/i);
     });
   });
 });

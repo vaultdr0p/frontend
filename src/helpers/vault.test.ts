@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  formatVaultAmount,
   stroopsToUnits,
   truncateAddress,
   unitsToStroops,
@@ -82,6 +83,30 @@ describe("stroopsToUnits", () => {
     for (const units of ["1", "0.0000001", "100.5", "17014118346046923173168730371588.4105727"]) {
       expect(stroopsToUnits(unitsToStroops(units))).toBe(units);
     }
+  });
+});
+
+describe("formatVaultAmount", () => {
+  it.each([
+    ["0", "XLM", "0 XLM"],
+    ["1", "XLM", "0.0000001 XLM"],
+    ["50000000", "XLM", "5 XLM"],
+    // i128::MAX in stroops: must not lose precision to a float en route.
+    [
+      "170141183460469231731687303715884105727",
+      "USDC",
+      "17014118346046923173168730371588.4105727 USDC",
+    ],
+    // Non-multiple of the unit: a fractional remainder, not a round number.
+    ["12345678", "USDC", "1.2345678 USDC"],
+  ])("formats %s stroops of %s as %s", (stroops, symbol, expected) => {
+    expect(formatVaultAmount(BigInt(stroops), symbol)).toBe(expected);
+  });
+
+  // available() can return a negative balance if contract state is
+  // inconsistent; the sign must survive formatting, not be dropped or crash.
+  it("keeps the sign on a negative guard value", () => {
+    expect(formatVaultAmount(BigInt("-10000000"), "XLM")).toBe("-1 XLM");
   });
 });
 
