@@ -6,6 +6,8 @@ import { formatCount, formatLag } from "@/helpers/vaultStatus";
 
 import type { IndexerHealth, IndexerStatus } from "@/types/vault";
 
+import "./IndexerStatusBanner.scss";
+
 /**
  * Explains the indexer's health in plain language.
  *
@@ -13,7 +15,10 @@ import type { IndexerHealth, IndexerStatus } from "@/types/vault";
  * the bounds of the gap in its event history. Those are ledger numbers, which
  * mean nothing to most operators, so this component says what they imply:
  * that some of the vault's history could not be read and never will be, and
- * that balances still come from the contract and remain correct.
+ * that balances still come from the contract and remain correct. The visible
+ * banner stays to two calm sentences; the ledger numbers and the backend's
+ * own `degraded_reason` text (which embeds them) are demoted to a collapsed
+ * `<details>` for whoever wants the specifics.
  *
  * It deliberately does not hide a degraded vault behind a dismissible toast.
  * An incomplete history is a standing caveat on everything else on the page.
@@ -39,33 +44,26 @@ const DegradedHistoryNotice = ({ indexer }: { indexer: IndexerStatus }) => {
 
   return (
     <Notification variant="warning" title="Some of this vault's history is missing" isFilled>
-      <div>
+      <p>
+        Totals are refreshed from the contract and are correct. The recipient list and the event
+        history may be missing entries from{" "}
+        {hasBounds ? "before the gap recorded below" : "earlier in this vault's history"}.
+      </p>
+      <details className="IndexerStatusBanner__details">
+        <summary>Technical details</summary>
+        {hasBounds ? (
+          <p>
+            Ledgers {indexer.gapFromLedger?.toLocaleString()}–
+            {indexer.gapToLedger?.toLocaleString()}
+            {missingLedgers !== null ? ` (${missingLedgers.toLocaleString()} ledgers)` : ""} were
+            never read: that range aged out of Stellar RPC&apos;s retention window before it could
+            be indexed, so it cannot be recovered.
+          </p>
+        ) : null}
         <p>
-          {hasBounds ? (
-            <>
-              Events between ledger <strong>{indexer.gapFromLedger?.toLocaleString()}</strong> and
-              ledger <strong>{indexer.gapToLedger?.toLocaleString()}</strong> were never read
-              {missingLedgers !== null
-                ? ` — a gap of ${missingLedgers.toLocaleString()} ledgers`
-                : ""}
-              . Stellar RPC only keeps about seven days of events, and this range had already aged
-              out before it could be indexed, so it cannot be recovered.
-            </>
-          ) : (
-            <>
-              Part of this vault&apos;s event history could not be read before it aged out of
-              Stellar RPC&apos;s retention window, so it cannot be recovered.
-            </>
-          )}
+          {indexer.degradedReason ?? "The backend did not report a specific reason for the gap."}
         </p>
-        <p>
-          <strong>Balances and allocation amounts are still correct</strong> — those come from the
-          contract itself. What may be incomplete is the activity history: an allocation registered
-          or claimed inside that range may be missing from the list below, or show a status that
-          never got its update.
-        </p>
-        {indexer.degradedReason ? <p>Reported reason: {indexer.degradedReason}</p> : null}
-      </div>
+      </details>
     </Notification>
   );
 };

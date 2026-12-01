@@ -1,6 +1,8 @@
 import { Card, CopyText } from "@stellar/design-system";
 
-import { stroopsToUnits, truncateAddress } from "@/helpers/vault";
+import { vaultTokenSymbol } from "@/constants/vault";
+
+import { formatVaultAmount, truncateAddress } from "@/helpers/vault";
 
 import type { VaultOverview } from "@/types/vault";
 
@@ -19,26 +21,27 @@ export const VaultOverviewPanel = ({ overview }: { overview: VaultOverview }) =>
   const figures: { label: string; value: string; note: string; testId?: string }[] = [
     {
       label: "Balance",
-      value: stroopsToUnits(overview.balance),
+      value: formatVaultAmount(overview.balance, vaultTokenSymbol),
       note: "Everything the vault holds",
       // The end-to-end test asserts this figure changes after funding.
       testId: "vault-balance",
     },
     {
       label: "Allocated",
-      value: stroopsToUnits(overview.totalAllocated),
+      value: formatVaultAmount(overview.totalAllocated, vaultTokenSymbol),
       note: "Reserved for unclaimed recipients",
     },
     {
       label: "Claimed",
-      value: stroopsToUnits(overview.totalClaimed),
+      value: formatVaultAmount(overview.totalClaimed, vaultTokenSymbol),
       note: "Collected by recipients so far",
     },
     {
       label: "Available",
       // Null means the backend could not read it; an em dash is honest where
       // a zero would be a false statement about withdrawable funds.
-      value: overview.available === null ? "—" : stroopsToUnits(overview.available),
+      value:
+        overview.available === null ? "—" : formatVaultAmount(overview.available, vaultTokenSymbol),
       note: "Withdrawable by the admin",
     },
   ];

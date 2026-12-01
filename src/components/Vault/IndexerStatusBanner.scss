@@ -1,0 +1,15 @@
+@use "../../styles/styles-utils.scss" as *;
+
+.IndexerStatusBanner__details {
+  margin-top: pxToRem(8px);
+
+  summary {
+    cursor: pointer;
+    font-size: pxToRem(12px);
+    color: var(--sds-clr-gray-11);
+  }
+
+  p {
+    margin: pxToRem(8px) 0 0;
+  }
+}

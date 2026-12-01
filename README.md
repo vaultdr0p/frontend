@@ -21,9 +21,9 @@ through the SDP backend's vault endpoints and lets an admin act on it:
 
 | Addition | What it is |
 |---|---|
-| **Vault dashboard** | Balances (held, allocated, claimed, withdrawable), the claim deadline and what it currently permits, and the recipients table with each allocation's claim status |
+| **Vault dashboard** | Balances (held, allocated, claimed, withdrawable) shown with the vault's token symbol, the claim deadline and what it currently permits, and the recipients table with each allocation's claim status |
 | **Funding and cancelling** | The backend builds and simulates an unsigned envelope, the page shows that summary, and the admin signs it in Freighter through Stellar Wallets Kit |
-| **Indexer transparency** | When the backend reports a gap in the vault's event history, the page states the gap bounds in plain language and says that balances remain correct because they come from the contract |
+| **Indexer transparency** | When the backend reports a gap in the vault's event history, the page shows a short, calm banner saying balances remain correct because they come from the contract and the recipient list or event history may be missing entries from before the gap; ledger numbers and the backend's own reason are left to a collapsed details section |
 
 Secret keys are never handled in the browser: an unsigned envelope goes to the
 wallet extension and a signed one comes back. The wallet's network is re-read

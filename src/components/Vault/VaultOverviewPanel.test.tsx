@@ -67,7 +67,7 @@ describe("VaultOverviewPanel", () => {
       render(<VaultOverviewPanel overview={overview()} />);
 
       const balance = screen.getByTestId("vault-balance");
-      expect(balance).toHaveTextContent(/^6$/);
+      expect(balance).toHaveTextContent(/^6 XLM$/);
       expect(balance).toHaveClass("VaultFigures__value");
       const note = screen.getByText("Everything the vault holds");
       expect(note).toHaveClass("VaultFigures__note");
@@ -84,11 +84,28 @@ describe("VaultOverviewPanel", () => {
         (dd) => dd.textContent,
       );
       expect(definitions).toEqual([
-        "6 Everything the vault holds",
-        "0 Reserved for unclaimed recipients",
-        "5 Collected by recipients so far",
-        "6 Withdrawable by the admin",
+        "6 XLM Everything the vault holds",
+        "0 XLM Reserved for unclaimed recipients",
+        "5 XLM Collected by recipients so far",
+        "6 XLM Withdrawable by the admin",
       ]);
+    });
+
+    it("shows the token symbol next to every figure", () => {
+      const { container } = render(<VaultOverviewPanel overview={overview()} />);
+
+      const values = Array.from(container.querySelectorAll(".VaultFigures__value")).map(
+        (el) => el.textContent,
+      );
+      expect(values).toEqual(["6 XLM", "0 XLM", "5 XLM", "6 XLM"]);
+    });
+
+    it("shows an em dash, with no symbol, when available could not be read", () => {
+      render(<VaultOverviewPanel overview={overview({ available: null })} />);
+
+      const definitions = screen.getAllByText("—");
+      expect(definitions).toHaveLength(1);
+      expect(definitions[0]).not.toHaveTextContent("XLM");
     });
   });
 });

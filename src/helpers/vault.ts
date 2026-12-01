@@ -97,6 +97,10 @@ export const stroopsToUnits = (stroops: bigint): string => {
   return `${isNegative ? "-" : ""}${whole}${trimmed ? `.${trimmed}` : ""}`;
 };
 
+/** Formats a stroops amount with its token symbol, e.g. `"6 XLM"`. */
+export const formatVaultAmount = (stroops: bigint, symbol: string): string =>
+  `${stroopsToUnits(stroops)} ${symbol}`;
+
 /** Shortens an address for display, keeping enough to be recognisable. */
 export const truncateAddress = (address: string, visible = 4): string =>
   address.length <= visible * 2
