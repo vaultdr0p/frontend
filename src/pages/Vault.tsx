@@ -96,6 +96,9 @@ export const Vault = () => {
           onCancel={() => undefined}
           // An empty list here is not evidence that nobody was registered.
           emptyMessage="No allocations have been indexed for this vault yet."
+          // The overview hasn't loaded on this path, so the token isn't known.
+          tokenDecimals={null}
+          tokenSymbol={null}
         />
       </div>
     );
@@ -173,6 +176,7 @@ export const Vault = () => {
               ? "Only the vault's admin account can add funds."
               : undefined
         }
+        tokenDecimals={overview.token.decimals}
         onSubmit={(amountStroops) =>
           void transaction.prepare({ operation: "fund", amount: amountStroops })
         }
@@ -198,6 +202,8 @@ export const Vault = () => {
             ? undefined
             : "Recipients registered before indexing began can't be listed. New registrations will appear here."
         }
+        tokenDecimals={overview.token.decimals}
+        tokenSymbol={overview.token.symbol}
       />
 
       <ConfirmCancelDialog

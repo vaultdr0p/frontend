@@ -3,10 +3,13 @@ import { describe, expect, it } from "vitest";
 import {
   formatVaultAmount,
   stroopsToUnits,
+  stroopsToUnitsWithDecimals,
   truncateAddress,
   unitsToStroops,
+  unitsToStroopsWithDecimals,
   validateAmount,
   validateRecipientAddress,
+  vaultAmountNote,
   vaultErrorMessage,
 } from "@/helpers/vault";
 
@@ -86,6 +89,35 @@ describe("stroopsToUnits", () => {
   });
 });
 
+describe("unitsToStroopsWithDecimals / stroopsToUnitsWithDecimals", () => {
+  it.each([
+    ["1", 7, "10000000"],
+    ["1", 6, "1000000"],
+    ["1", 0, "1"],
+    ["1.5", 6, "1500000"],
+    ["100.123456", 6, "100123456"],
+  ])("converts %s units at %i decimals to %s base units", (units, decimals, expected) => {
+    expect(unitsToStroopsWithDecimals(units, decimals).toString()).toBe(expected);
+  });
+
+  it.each([
+    ["10000000", 7, "1"],
+    ["1000000", 6, "1"],
+    ["42", 0, "42"],
+    ["1500000", 6, "1.5"],
+  ])("converts %s base units at %i decimals to %s units", (stroops, decimals, expected) => {
+    expect(stroopsToUnitsWithDecimals(BigInt(stroops), decimals)).toBe(expected);
+  });
+
+  it("round-trips a whole-unit amount across a range of decimals counts", () => {
+    for (const decimals of [0, 6, 7, 18]) {
+      expect(
+        stroopsToUnitsWithDecimals(unitsToStroopsWithDecimals("100", decimals), decimals),
+      ).toBe("100");
+    }
+  });
+});
+
 describe("formatVaultAmount", () => {
   it.each([
     ["0", 7, "XLM", "0 XLM"],
@@ -142,6 +174,17 @@ describe("formatVaultAmount", () => {
   });
 });
 
+describe("vaultAmountNote", () => {
+  it("is null when both decimals and symbol are known", () => {
+    expect(vaultAmountNote(7, "XLM")).toBeNull();
+  });
+
+  it("matches the note formatVaultAmount would attach, without needing an amount", () => {
+    expect(vaultAmountNote(null, "XLM")).toBe(formatVaultAmount(BigInt(0), null, "XLM").note);
+    expect(vaultAmountNote(7, null)).toBe(formatVaultAmount(BigInt(0), 7, null).note);
+  });
+});
+
 describe("validateRecipientAddress", () => {
   it.each([
     ["a classic account id", VALID_G],
@@ -191,8 +234,8 @@ describe("validateRecipientAddress", () => {
 });
 
 describe("validateAmount", () => {
-  it.each(["1", "0.5", "100.5", "0.0000001", "1234567"])("accepts %s", (value) => {
-    expect(validateAmount(value)).toEqual({ isValid: true });
+  it.each(["1", "0.5", "100.5", "0.0000001", "1234567"])("accepts %s at 7 decimals", (value) => {
+    expect(validateAmount(value, 7)).toEqual({ isValid: true });
   });
 
   it.each([
@@ -203,7 +246,7 @@ describe("validateAmount", () => {
     ["a negative sign", "-1", "Enter a number, for example 100.50."],
     ["scientific notation", "1e7", "Enter a number, for example 100.50."],
   ])("rejects %s", (_label, value, message) => {
-    const result = validateAmount(value);
+    const result = validateAmount(value, 7);
     expect(result.isValid).toBe(false);
     expect(result).toHaveProperty("message", message);
   });
@@ -211,35 +254,72 @@ describe("validateAmount", () => {
   // Rounding a disbursement silently changes what someone is owed, so an
   // over-precise amount is rejected rather than quietly truncated.
   it("rejects more than 7 decimal places instead of rounding", () => {
-    const result = validateAmount("1.12345678");
+    const result = validateAmount("1.12345678", 7);
     expect(result.isValid).toBe(false);
     expect(result).toHaveProperty("message", "At most 7 decimal places are supported.");
   });
 
   it("accepts exactly 7 decimal places", () => {
-    expect(validateAmount("1.1234567")).toEqual({ isValid: true });
+    expect(validateAmount("1.1234567", 7)).toEqual({ isValid: true });
+  });
+
+  describe("against an arbitrary token's own decimals, not a hardcoded 7", () => {
+    it("accepts exactly 6 decimal places for a 6-decimal token", () => {
+      expect(validateAmount("1.123456", 6)).toEqual({ isValid: true });
+    });
+
+    it("rejects a 7th decimal place for a 6-decimal token", () => {
+      const result = validateAmount("1.1234567", 6);
+      expect(result.isValid).toBe(false);
+      expect(result).toHaveProperty("message", "At most 6 decimal places are supported.");
+    });
+
+    it("accepts a whole amount for a 0-decimal token", () => {
+      expect(validateAmount("42", 0)).toEqual({ isValid: true });
+    });
+
+    it("rejects any fractional amount for a 0-decimal token", () => {
+      const result = validateAmount("1.5", 0);
+      expect(result.isValid).toBe(false);
+      expect(result).toHaveProperty("message", "At most 0 decimal places are supported.");
+    });
+
+    it("still rejects zero regardless of decimals", () => {
+      expect(validateAmount("0", 0).isValid).toBe(false);
+      expect(validateAmount("0", 6).isValid).toBe(false);
+    });
+
+    it("still rejects a negative amount regardless of decimals", () => {
+      expect(validateAmount("-1", 0).isValid).toBe(false);
+      expect(validateAmount("-1", 6).isValid).toBe(false);
+    });
+
+    it("still rejects non-numeric input regardless of decimals", () => {
+      expect(validateAmount("abc", 0).isValid).toBe(false);
+      expect(validateAmount("abc", 6).isValid).toBe(false);
+    });
   });
 
   describe("against an available balance", () => {
     const available = BigInt("1000000000"); // 100 units
 
     it("accepts an amount at the limit", () => {
-      expect(validateAmount("100", available)).toEqual({ isValid: true });
+      expect(validateAmount("100", 7, available)).toEqual({ isValid: true });
     });
 
     it("rejects one stroop over the limit", () => {
-      const result = validateAmount("100.0000001", available);
+      const result = validateAmount("100.0000001", 7, available);
       expect(result.isValid).toBe(false);
       expect(result).toHaveProperty("message", expect.stringContaining("exceeds"));
     });
 
     it("reports the available amount in units, not stroops", () => {
-      const result = validateAmount("500", available);
+      const result = validateAmount("500", 7, available);
       expect(result).toHaveProperty("message", expect.stringContaining("100"));
     });
 
     it("rejects everything when nothing is available", () => {
-      expect(validateAmount("0.0000001", BigInt(0)).isValid).toBe(false);
+      expect(validateAmount("0.0000001", 7, BigInt(0)).isValid).toBe(false);
     });
   });
 });

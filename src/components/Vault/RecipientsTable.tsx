@@ -1,6 +1,6 @@
 import { Badge, Button, Card, Loader, Notification } from "@stellar/design-system";
 
-import { stroopsToUnits, truncateAddress } from "@/helpers/vault";
+import { formatVaultAmount, truncateAddress, vaultAmountNote } from "@/helpers/vault";
 
 import type { AllocationStatus, VaultAllocation } from "@/types/vault";
 
@@ -35,6 +35,8 @@ export const RecipientsTable = ({
   cancelBlockedReason,
   onCancel,
   emptyMessage,
+  tokenDecimals,
+  tokenSymbol,
 }: {
   allocations: VaultAllocation[];
   isLoading: boolean;
@@ -50,6 +52,14 @@ export const RecipientsTable = ({
    * message instead.
    */
   emptyMessage?: string;
+  /**
+   * The vault's own token decimals/symbol, from the overview response —
+   * never refetched or hardcoded here, so this table always agrees with the
+   * overview panel above it. Null when the backend has not read them yet
+   * (or the overview itself has not loaded); see `formatVaultAmount`.
+   */
+  tokenDecimals: number | null;
+  tokenSymbol: string | null;
 }) => {
   if (isLoading) {
     return (
@@ -96,6 +106,11 @@ export const RecipientsTable = ({
     );
   }
 
+  // Every row shares one vault's decimals/symbol, so the one note either
+  // choice implies (unknown decimals, or decimals but no symbol) is the same
+  // for all of them — shown once below the table rather than once per row.
+  const amountNote = vaultAmountNote(tokenDecimals, tokenSymbol);
+
   return (
     <Card>
       <table className="Table">
@@ -122,7 +137,7 @@ export const RecipientsTable = ({
                 {/* Full address in the title so a truncated value is still verifiable. */}
                 <span title={allocation.recipient}>{truncateAddress(allocation.recipient, 6)}</span>
               </th>
-              <td>{stroopsToUnits(allocation.amount)}</td>
+              <td>{formatVaultAmount(allocation.amount, tokenDecimals, tokenSymbol).text}</td>
               <td>
                 <Badge variant={STATUS_VARIANT[allocation.status]} size="sm" isStatus>
                   {STATUS_LABEL[allocation.status]}
@@ -154,6 +169,7 @@ export const RecipientsTable = ({
         </tbody>
       </table>
 
+      {amountNote ? <p role="note">{amountNote}</p> : null}
       {!canCancel && cancelBlockedReason ? <p role="note">{cancelBlockedReason}</p> : null}
     </Card>
   );

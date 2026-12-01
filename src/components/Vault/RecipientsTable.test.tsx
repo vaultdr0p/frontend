@@ -29,6 +29,8 @@ const renderTable = (props: Partial<React.ComponentProps<typeof RecipientsTable>
       error={null}
       canCancel={false}
       onCancel={onCancel}
+      tokenDecimals={7}
+      tokenSymbol="XLM"
       {...props}
     />,
   );
@@ -57,13 +59,47 @@ describe("RecipientsTable", () => {
     expect(screen.getByText("Vault is not indexed yet.")).toBeInTheDocument();
   });
 
-  it("shows the amount and keeps the full address available", () => {
+  it("shows the amount with the overview's own token symbol, and keeps the full address available", () => {
     renderTable();
 
-    // stroopsToUnits trims trailing zeros, so 250000000 stroops reads as "25".
-    expect(screen.getByText("25")).toBeInTheDocument();
+    // 250000000 stroops at 7 decimals is "25" units, same as the overview panel.
+    expect(screen.getByText("25 XLM")).toBeInTheDocument();
     // The address is truncated for display but recoverable via the title.
     expect(screen.getByTitle(RECIPIENT)).toBeInTheDocument();
+  });
+
+  it("uses the decimals and symbol passed down, not a hardcoded 7 or XLM", () => {
+    renderTable({ tokenDecimals: 6, tokenSymbol: "USDC" });
+
+    // 250000000 base units at 6 decimals is 250 units.
+    expect(screen.getByText("250 USDC")).toBeInTheDocument();
+  });
+
+  it("shows the raw integer with no unit and a note when decimals are unknown", () => {
+    renderTable({ tokenDecimals: null, tokenSymbol: null });
+
+    expect(screen.getByText("250000000")).toBeInTheDocument();
+    expect(screen.getByText(/token details are unavailable/i)).toBeInTheDocument();
+  });
+
+  it("shows the amount with no unit and a note when only the symbol is unknown", () => {
+    renderTable({ tokenDecimals: 7, tokenSymbol: null });
+
+    expect(screen.getByText("25")).toBeInTheDocument();
+    expect(screen.getByText(/token symbol is unavailable/i)).toBeInTheDocument();
+  });
+
+  it("shows the note once for the whole table, not once per row", () => {
+    renderTable({
+      tokenDecimals: null,
+      tokenSymbol: null,
+      allocations: [
+        allocation(),
+        allocation({ recipient: "GCNMZYQJ7BXD7XNQHXUOIGR7WIOYKGVTRB3XPSPTKAPCO6IPDQJ6SLD" }),
+      ],
+    });
+
+    expect(screen.getAllByText(/token details are unavailable/i)).toHaveLength(1);
   });
 
   it.each([

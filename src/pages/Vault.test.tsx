@@ -176,13 +176,16 @@ describe("Vault page", () => {
       render(<Vault />);
 
       const table = screen.getByRole("table", { name: /recipients and allocations/i });
-      expect(table).toHaveTextContent("2.5");
+      // The overview (and so the token's decimals) hasn't loaded on this path,
+      // so the raw amount is shown rather than a guessed-at unit conversion.
+      expect(table).toHaveTextContent("25000000");
       expect(screen.getByTitle(RECIPIENT)).toBeInTheDocument();
       // Cancelling needs the overview (deadline, admin), so it is off, with a reason.
       expect(screen.queryByRole("button", { name: /cancel the allocation/i })).toBeNull();
-      expect(screen.getByRole("note")).toHaveTextContent(
-        "Allocations can't be cancelled until this vault has been indexed.",
-      );
+      expect(screen.getByText(/token details are unavailable/i)).toBeInTheDocument();
+      expect(
+        screen.getByText("Allocations can't be cancelled until this vault has been indexed."),
+      ).toBeInTheDocument();
     });
 
     it("does not claim nobody was registered when the list is empty", () => {
