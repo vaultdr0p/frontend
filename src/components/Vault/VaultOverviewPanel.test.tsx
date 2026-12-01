@@ -10,7 +10,11 @@ import type { VaultOverview } from "@/types/vault";
 const overview = (overrides: Partial<VaultOverview> = {}): VaultOverview => ({
   contractId: "CB5HTYC4GZW67ET23SACDCWCCDQ3AKU4TYX7SAUQJSKS6LLQLYA4HG53",
   admin: "GAODBHVR63Z56MVQRBEJSYM2H5423LJ4WAPUUBOFG4JYY72S6ROKVZRX",
-  token: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+  token: {
+    address: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+    symbol: "XLM",
+    decimals: 7,
+  },
   deadline: new Date("2026-12-02T10:25:10Z"),
   isExpired: false,
   totalAllocated: BigInt(0),
@@ -106,6 +110,67 @@ describe("VaultOverviewPanel", () => {
       const definitions = screen.getAllByText("—");
       expect(definitions).toHaveLength(1);
       expect(definitions[0]).not.toHaveTextContent("XLM");
+    });
+
+    it("shows the raw integer with no unit when the token's decimals are unknown", () => {
+      const { container } = render(
+        <VaultOverviewPanel
+          overview={overview({ token: { address: "C...", symbol: null, decimals: null } })}
+        />,
+      );
+
+      const balance = screen.getByTestId("vault-balance");
+      expect(balance).toHaveTextContent("60000000");
+      expect(balance).not.toHaveTextContent("XLM");
+      const note = Array.from(container.querySelectorAll(".VaultFigures__note")).map(
+        (el) => el.textContent,
+      );
+      expect(note[0]).toContain("Token details are unavailable");
+    });
+
+    it("shows the amount with no unit when only the symbol is unknown", () => {
+      const { container } = render(
+        <VaultOverviewPanel
+          overview={overview({ token: { address: "C...", symbol: null, decimals: 7 } })}
+        />,
+      );
+
+      const balance = screen.getByTestId("vault-balance");
+      expect(balance).toHaveTextContent(/^6$/);
+      const note = Array.from(container.querySelectorAll(".VaultFigures__note")).map(
+        (el) => el.textContent,
+      );
+      expect(note[0]).toContain("Token symbol is unavailable");
+    });
+  });
+
+  describe("token row", () => {
+    it("shows the symbol as plain text next to the shortened address", () => {
+      const { container } = render(<VaultOverviewPanel overview={overview()} />);
+
+      const rows = Array.from(container.querySelectorAll(".VaultMeta__row")).map(
+        (row) => row.textContent,
+      );
+      expect(rows.find((row) => row?.startsWith("Token"))).toContain("TokenXLM · CDLZFC…HGCYSC");
+    });
+
+    it("shows only the shortened address when the symbol is unknown", () => {
+      const { container } = render(
+        <VaultOverviewPanel
+          overview={overview({
+            token: {
+              address: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+              symbol: null,
+              decimals: 7,
+            },
+          })}
+        />,
+      );
+
+      const rows = Array.from(container.querySelectorAll(".VaultMeta__row")).map(
+        (row) => row.textContent,
+      );
+      expect(rows.find((row) => row?.startsWith("Token"))).toContain("TokenCDLZFC…HGCYSC");
     });
   });
 });

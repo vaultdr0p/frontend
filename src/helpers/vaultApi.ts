@@ -21,6 +21,7 @@ import type {
   ApiVaultEvent,
   ApiVaultEventsResponse,
   ApiVaultOverview,
+  ApiVaultToken,
   BuildTransactionResult,
   IndexerHealth,
   IndexerHealthReason,
@@ -31,6 +32,7 @@ import type {
   VaultEvent,
   VaultOverview,
   VaultSummarySource,
+  VaultToken,
 } from "@/types/vault";
 
 import type { AppError } from "@/types";
@@ -207,6 +209,34 @@ const parseLedger = (value: unknown): number | null =>
 export const isFullyIndexed = (overview: Pick<VaultOverview, "source" | "indexer">): boolean =>
   overview.source === "events" && !overview.indexer.isDegraded;
 
+/**
+ * Maps the overview's `token` object (backend PR #27, VAULT_DESIGN.md §11).
+ *
+ * Strict like the other mappers here: a malformed shape throws rather than
+ * guessing, because a wrong symbol or decimals count would misstate every
+ * amount on the page, not just the token row.
+ */
+export const mapVaultToken = (api: ApiVaultToken): VaultToken => {
+  if (typeof api?.address !== "string" || !api.address) {
+    throw new Error("The server sent an unreadable vault token.");
+  }
+  if (api.symbol !== null && typeof api.symbol !== "string") {
+    throw new Error("The server sent an unreadable token symbol.");
+  }
+  if (
+    api.decimals !== null &&
+    (typeof api.decimals !== "number" || !Number.isInteger(api.decimals) || api.decimals < 0)
+  ) {
+    throw new Error("The server sent an unreadable token decimals count.");
+  }
+
+  return {
+    address: api.address,
+    symbol: api.symbol,
+    decimals: api.decimals,
+  };
+};
+
 export const mapVaultOverview = (api: ApiVaultOverview): VaultOverview => {
   const deadline = parseApiDate(api.deadline);
 
@@ -217,7 +247,7 @@ export const mapVaultOverview = (api: ApiVaultOverview): VaultOverview => {
   return {
     contractId: api.contract_id,
     admin: api.admin,
-    token: api.token,
+    token: mapVaultToken(api.token),
     deadline,
     isExpired: api.is_expired,
     totalAllocated: parseApiAmount(api.total_allocated, "total allocated"),

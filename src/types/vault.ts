@@ -91,10 +91,23 @@ export type ApiIndexerHealth = {
   checked_at: string;
 };
 
+/**
+ * `VaultToken`: the vault's configured token (backend PR #27,
+ * VAULT_DESIGN.md §11). `symbol` and `decimals` are read from the token
+ * contract's own SEP-41 interface, independently of everything else in the
+ * overview, and are null — never invented — until that read succeeds.
+ */
+export type ApiVaultToken = {
+  address: StellarAddress;
+  /** Already-sanitised display text. Still untrusted: render as plain text only. */
+  symbol: string | null;
+  decimals: number | null;
+};
+
 export type ApiVaultOverview = {
   contract_id: StellarAddress;
   admin: StellarAddress;
-  token: StellarAddress;
+  token: ApiVaultToken;
   /** RFC 3339 timestamp of the claim deadline. */
   deadline: string;
   is_expired: boolean;
@@ -219,10 +232,17 @@ export type IndexerHealth = {
  */
 export type VaultSummarySource = "events" | "snapshot" | "unknown";
 
+export type VaultToken = {
+  address: StellarAddress;
+  /** Untrusted text from the token contract. Render as plain text only. */
+  symbol: string | null;
+  decimals: number | null;
+};
+
 export type VaultOverview = {
   contractId: StellarAddress;
   admin: StellarAddress;
-  token: StellarAddress;
+  token: VaultToken;
   deadline: Date;
   isExpired: boolean;
   /** All amounts are stroops. */

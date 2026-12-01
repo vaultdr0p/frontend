@@ -1,6 +1,12 @@
 import { StrKey } from "@stellar/stellar-sdk";
 
-import { ASSET_DECIMALS, STROOPS_PER_UNIT, ZERO_STROOPS } from "@/constants/vault";
+import {
+  ASSET_DECIMALS,
+  STROOPS_PER_UNIT,
+  ZERO_STROOPS,
+  vaultTokenDecimalsOverride,
+  vaultTokenSymbolOverride,
+} from "@/constants/vault";
 
 import { Errors } from "@/contracts/disbursementVault";
 
@@ -97,9 +103,64 @@ export const stroopsToUnits = (stroops: bigint): string => {
   return `${isNegative ? "-" : ""}${whole}${trimmed ? `.${trimmed}` : ""}`;
 };
 
-/** Formats a stroops amount with its token symbol, e.g. `"6 XLM"`. */
-export const formatVaultAmount = (stroops: bigint, symbol: string): string =>
-  `${stroopsToUnits(stroops)} ${symbol}`;
+/**
+ * Converts stroops to a trimmed decimal unit string for an arbitrary decimals
+ * count, the same way {@link stroopsToUnits} does for the fixed 7-decimal
+ * case the fund/claim forms use. Kept separate from that function rather than
+ * generalising it in place, because that one's 7 is this app's own on-chain
+ * convention for building transactions, not a fact about an arbitrary token.
+ */
+const stroopsToUnitsWithDecimals = (stroops: bigint, decimals: number): string => {
+  const isNegative = stroops < ZERO_STROOPS;
+  const absolute = isNegative ? -stroops : stroops;
+
+  const unit = BigInt(10) ** BigInt(decimals);
+  const whole = absolute / unit;
+  const fraction = (absolute % unit).toString().padStart(decimals, "0");
+  const trimmed = fraction.replace(/0+$/, "");
+
+  return `${isNegative ? "-" : ""}${whole}${trimmed ? `.${trimmed}` : ""}`;
+};
+
+/** What to show for a vault amount, and why, when the token isn't fully known. */
+export type VaultAmountDisplay = {
+  /** The amount, with a unit suffix only when a symbol is known. */
+  text: string;
+  /** Set when something about the token had to be guessed or is missing. */
+  note: string | null;
+};
+
+/**
+ * Formats a stroops amount using the token's own decimals and symbol, read
+ * from the vault overview (backend PR #27, VAULT_DESIGN.md §11).
+ *
+ * `VAULT_TOKEN_SYMBOL` / `VAULT_TOKEN_DECIMALS` are used only as an explicit,
+ * operator-configured fallback for whichever of the two the API sent as
+ * null — never a silent default. Decimals is the one that actually gates
+ * correctness: without it, the stroop integer cannot be placed at the right
+ * magnitude, so this never assumes 7 the way the old hardcoded default did.
+ * When decimals is unknown even after the fallback, the raw integer is shown
+ * with no unit and a note, rather than a number that might be off by a power
+ * of ten. A missing symbol alone is a smaller problem: the amount is still
+ * shown in units, just without a unit name, also with a note.
+ */
+export const formatVaultAmount = (
+  stroops: bigint,
+  apiDecimals: number | null,
+  apiSymbol: string | null,
+): VaultAmountDisplay => {
+  const decimals = apiDecimals ?? vaultTokenDecimalsOverride;
+  const symbol = apiSymbol ?? vaultTokenSymbolOverride;
+
+  if (decimals === null) {
+    return { text: stroops.toString(), note: "Token details are unavailable." };
+  }
+
+  const units = stroopsToUnitsWithDecimals(stroops, decimals);
+  return symbol === null
+    ? { text: units, note: "Token symbol is unavailable." }
+    : { text: `${units} ${symbol}`, note: null };
+};
 
 /** Shortens an address for display, keeping enough to be recognisable. */
 export const truncateAddress = (address: string, visible = 4): string =>

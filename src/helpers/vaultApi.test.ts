@@ -96,7 +96,11 @@ describe("mapVaultOverview", () => {
   const overview: ApiVaultOverview = {
     contract_id: "CB5HTYC4GZW67ET23SACDCWCCDQ3AKU4TYX7SAUQJSKS6LLQLYA4HG53",
     admin: "GAODBHVR63Z56MVQRBEJSYM2H5423LJ4WAPUUBOFG4JYY72S6ROKVZRX",
-    token: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+    token: {
+      address: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+      symbol: "XLM",
+      decimals: 7,
+    },
     deadline: "2026-12-01T00:00:00Z",
     is_expired: false,
     total_allocated: "30000000",
@@ -126,6 +130,54 @@ describe("mapVaultOverview", () => {
     expect(() => mapVaultOverview({ ...overview, deadline: "soon" })).toThrow(
       /unreadable claim deadline/,
     );
+  });
+
+  it("maps the full token object", () => {
+    const mapped = mapVaultOverview(overview);
+
+    expect(mapped.token).toEqual({
+      address: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+      symbol: "XLM",
+      decimals: 7,
+    });
+  });
+
+  it("keeps a null token symbol as null", () => {
+    const mapped = mapVaultOverview({ ...overview, token: { ...overview.token, symbol: null } });
+
+    expect(mapped.token.symbol).toBeNull();
+    expect(mapped.token.decimals).toBe(7);
+  });
+
+  it("keeps null token decimals as null", () => {
+    const mapped = mapVaultOverview({ ...overview, token: { ...overview.token, decimals: null } });
+
+    expect(mapped.token.decimals).toBeNull();
+    expect(mapped.token.symbol).toBe("XLM");
+  });
+
+  it("fails loudly on a malformed token", () => {
+    expect(() =>
+      mapVaultOverview({ ...overview, token: { ...overview.token, address: "" } }),
+    ).toThrow(/unreadable vault token/);
+    expect(() =>
+      mapVaultOverview({
+        ...overview,
+        token: { ...overview.token, symbol: 123 as unknown as string },
+      }),
+    ).toThrow(/unreadable token symbol/);
+    expect(() =>
+      mapVaultOverview({
+        ...overview,
+        token: { ...overview.token, decimals: -1 },
+      }),
+    ).toThrow(/unreadable token decimals/);
+    expect(() =>
+      mapVaultOverview({
+        ...overview,
+        token: { ...overview.token, decimals: 1.5 },
+      }),
+    ).toThrow(/unreadable token decimals/);
   });
 });
 
@@ -212,7 +264,11 @@ describe("summary source (backend PR #18)", () => {
   const base: ApiVaultOverview = {
     contract_id: "CB5HTYC4GZW67ET23SACDCWCCDQ3AKU4TYX7SAUQJSKS6LLQLYA4HG53",
     admin: "GAODBHVR63Z56MVQRBEJSYM2H5423LJ4WAPUUBOFG4JYY72S6ROKVZRX",
-    token: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+    token: {
+      address: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+      symbol: "XLM",
+      decimals: 7,
+    },
     deadline: "2026-12-01T00:00:00Z",
     is_expired: false,
     total_allocated: "0",
