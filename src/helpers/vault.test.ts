@@ -88,25 +88,57 @@ describe("stroopsToUnits", () => {
 
 describe("formatVaultAmount", () => {
   it.each([
-    ["0", "XLM", "0 XLM"],
-    ["1", "XLM", "0.0000001 XLM"],
-    ["50000000", "XLM", "5 XLM"],
+    ["0", 7, "XLM", "0 XLM"],
+    ["1", 7, "XLM", "0.0000001 XLM"],
+    ["50000000", 7, "XLM", "5 XLM"],
     // i128::MAX in stroops: must not lose precision to a float en route.
     [
       "170141183460469231731687303715884105727",
+      7,
       "USDC",
       "17014118346046923173168730371588.4105727 USDC",
     ],
     // Non-multiple of the unit: a fractional remainder, not a round number.
-    ["12345678", "USDC", "1.2345678 USDC"],
-  ])("formats %s stroops of %s as %s", (stroops, symbol, expected) => {
-    expect(formatVaultAmount(BigInt(stroops), symbol)).toBe(expected);
+    ["12345678", 7, "USDC", "1.2345678 USDC"],
+    // A 6-decimal token (e.g. USDC on some chains).
+    ["1234567", 6, "USDC", "1.234567 USDC"],
+    // A 0-decimal token: the integer is already the unit amount.
+    ["42", 0, "WHOLE", "42 WHOLE"],
+  ])("formats %s stroops of a %i-decimal token as %s", (stroops, decimals, symbol, expected) => {
+    expect(formatVaultAmount(BigInt(stroops), decimals, symbol)).toEqual({
+      text: expected,
+      note: null,
+    });
   });
 
   // available() can return a negative balance if contract state is
   // inconsistent; the sign must survive formatting, not be dropped or crash.
   it("keeps the sign on a negative guard value", () => {
-    expect(formatVaultAmount(BigInt("-10000000"), "XLM")).toBe("-1 XLM");
+    expect(formatVaultAmount(BigInt("-10000000"), 7, "XLM")).toEqual({
+      text: "-1 XLM",
+      note: null,
+    });
+  });
+
+  it("shows the raw integer with no unit and a note when decimals are unknown", () => {
+    expect(formatVaultAmount(BigInt("12345678"), null, "XLM")).toEqual({
+      text: "12345678",
+      note: "Token details are unavailable.",
+    });
+  });
+
+  it("shows the amount with no unit and a note when only the symbol is unknown", () => {
+    expect(formatVaultAmount(BigInt("12345678"), 7, null)).toEqual({
+      text: "1.2345678",
+      note: "Token symbol is unavailable.",
+    });
+  });
+
+  it("shows the raw integer when both decimals and symbol are unknown", () => {
+    expect(formatVaultAmount(BigInt("12345678"), null, null)).toEqual({
+      text: "12345678",
+      note: "Token details are unavailable.",
+    });
   });
 });
 

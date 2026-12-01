@@ -9,6 +9,7 @@
 import {
   VAULT_CONTRACT_ID,
   VAULT_NETWORK_PASSPHRASE,
+  VAULT_TOKEN_DECIMALS,
   VAULT_TOKEN_SYMBOL,
 } from "@/constants/envVariables";
 
@@ -22,16 +23,27 @@ export const vaultNetworkPassphrase =
   VAULT_NETWORK_PASSPHRASE || networks.testnet.networkPassphrase;
 
 /**
- * The vault's token symbol, for display next to amounts.
- *
- * Neither the backend's vault overview response nor the contract's own
- * `VaultConfig` carries a token symbol — both only ever hold the token's
- * address (see VAULT_DESIGN.md's openapi spec and `types.rs`'s
- * `VaultConfig.token: Address` in `vaultdr0p/contract`). There is nowhere
- * else to read one from, so this single named override is it; it defaults to
- * XLM because every vault deployed so far holds the native asset.
+ * Fallback token symbol, used only when the backend's `overview.token.symbol`
+ * is null (its own SEP-41 read has not succeeded — VAULT_DESIGN.md §11). Null
+ * when unset: there is no silent default any more, so a deployment that has
+ * not set this and whose backend has not backfilled the symbol shows no
+ * unit rather than an invented one.
  */
-export const vaultTokenSymbol = VAULT_TOKEN_SYMBOL || "XLM";
+export const vaultTokenSymbolOverride: string | null = VAULT_TOKEN_SYMBOL || null;
+
+/**
+ * Fallback token decimals, used only when `overview.token.decimals` is null.
+ * Invalid or unset values are null, never a guessed number: showing the raw
+ * stroop amount is honest where assuming 7 decimals could silently misstate
+ * every figure on the page by a factor of 10,000,000.
+ */
+export const vaultTokenDecimalsOverride: number | null = (() => {
+  if (!VAULT_TOKEN_DECIMALS) {
+    return null;
+  }
+  const parsed = Number(VAULT_TOKEN_DECIMALS);
+  return Number.isInteger(parsed) && parsed >= 0 ? parsed : null;
+})();
 
 /**
  * Stroops per unit for a 7-decimal Stellar asset. Vault amounts are `i128`

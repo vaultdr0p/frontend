@@ -34,6 +34,15 @@ The page is only reachable where the backend has the vault enabled — it needs
 `ENABLE_VAULT=true`, and `VAULT_CONTRACT_ID` set in this app's runtime config.
 Nothing else in the dashboard changes when it is unset.
 
+Every amount is shown using the token's own decimals and symbol, read by the
+backend from the token contract itself (`overview.token.decimals` /
+`overview.token.symbol`, both nullable until that read succeeds — see
+`vaultdr0p/backend`'s `docs/VAULT_DESIGN.md` §11). `VAULT_TOKEN_SYMBOL` and
+`VAULT_TOKEN_DECIMALS` are an explicit fallback for whichever of the two the
+backend sent as null, not a default: if decimals is still unknown after that
+fallback, the raw stroop integer is shown with no unit rather than guessed at
+7 decimals.
+
 Nothing else in this fork diverges from upstream by intent. Upstream changes
 are brought in by fetching and merging rather than by rewriting history.
 

@@ -1,12 +1,20 @@
 import { Card, CopyText } from "@stellar/design-system";
 
-import { vaultTokenSymbol } from "@/constants/vault";
-
 import { formatVaultAmount, truncateAddress } from "@/helpers/vault";
+import type { VaultAmountDisplay } from "@/helpers/vault";
 
 import type { VaultOverview } from "@/types/vault";
 
 import "./VaultOverviewPanel.scss";
+
+/** Merges a figure's fixed descriptive note with the formatter's own, if any. */
+const withTokenNote = (
+  display: VaultAmountDisplay,
+  baseNote: string,
+): { value: string; note: string } => ({
+  value: display.text,
+  note: display.note ? `${baseNote} — ${display.note}` : baseNote,
+});
 
 /**
  * The vault's balances and configuration.
@@ -18,31 +26,31 @@ import "./VaultOverviewPanel.scss";
  * when they are side by side.
  */
 export const VaultOverviewPanel = ({ overview }: { overview: VaultOverview }) => {
+  const amount = (stroops: bigint) =>
+    formatVaultAmount(stroops, overview.token.decimals, overview.token.symbol);
+
   const figures: { label: string; value: string; note: string; testId?: string }[] = [
     {
       label: "Balance",
-      value: formatVaultAmount(overview.balance, vaultTokenSymbol),
-      note: "Everything the vault holds",
+      ...withTokenNote(amount(overview.balance), "Everything the vault holds"),
       // The end-to-end test asserts this figure changes after funding.
       testId: "vault-balance",
     },
     {
       label: "Allocated",
-      value: formatVaultAmount(overview.totalAllocated, vaultTokenSymbol),
-      note: "Reserved for unclaimed recipients",
+      ...withTokenNote(amount(overview.totalAllocated), "Reserved for unclaimed recipients"),
     },
     {
       label: "Claimed",
-      value: formatVaultAmount(overview.totalClaimed, vaultTokenSymbol),
-      note: "Collected by recipients so far",
+      ...withTokenNote(amount(overview.totalClaimed), "Collected by recipients so far"),
     },
     {
       label: "Available",
       // Null means the backend could not read it; an em dash is honest where
       // a zero would be a false statement about withdrawable funds.
-      value:
-        overview.available === null ? "—" : formatVaultAmount(overview.available, vaultTokenSymbol),
-      note: "Withdrawable by the admin",
+      ...(overview.available === null
+        ? { value: "—", note: "Withdrawable by the admin" }
+        : withTokenNote(amount(overview.available), "Withdrawable by the admin")),
     },
   ];
 
@@ -97,8 +105,15 @@ export const VaultOverviewPanel = ({ overview }: { overview: VaultOverview }) =>
         <div className="VaultMeta__row">
           <dt>Token</dt>
           <dd>
-            <CopyText textToCopy={overview.token}>
-              <span title={overview.token}>{truncateAddress(overview.token, 6)}</span>
+            <CopyText textToCopy={overview.token.address}>
+              {/* The symbol is untrusted text from the token contract (§11):
+                  rendered as a plain text child, never markup, and always
+                  paired with the address so two tokens with the same symbol
+                  are still distinguishable. */}
+              <span title={overview.token.address}>
+                {overview.token.symbol ? `${overview.token.symbol} · ` : ""}
+                {truncateAddress(overview.token.address, 6)}
+              </span>
             </CopyText>
           </dd>
         </div>

@@ -65,7 +65,11 @@ const loadedOverview = ({ source, bootstrap_ledger, degraded = false }: Overview
     ...(bootstrap_ledger === undefined ? {} : { bootstrap_ledger }),
     contract_id: "CB5HTYC4GZW67ET23SACDCWCCDQ3AKU4TYX7SAUQJSKS6LLQLYA4HG53",
     admin: "GAODBHVR63Z56MVQRBEJSYM2H5423LJ4WAPUUBOFG4JYY72S6ROKVZRX",
-    token: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+    token: {
+      address: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+      symbol: "XLM",
+      decimals: 7,
+    },
     deadline: "2026-12-01T00:00:00Z",
     is_expired: false,
     total_allocated: "30000000",
