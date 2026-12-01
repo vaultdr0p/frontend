@@ -43,6 +43,11 @@ backend sent as null, not a default: if decimals is still unknown after that
 fallback, the raw stroop integer is shown with no unit rather than guessed at
 7 decimals.
 
+**Try it:** `vaultdr0p/backend`'s `./scripts/vault-demo.sh up` brings up a
+one-command local demo of this page against the public testnet, including
+this dev server — no real keys, no manual setup. See that repo's
+[`docs/DEMO.md`](https://github.com/vaultdr0p/backend/blob/develop/docs/DEMO.md).
+
 Nothing else in this fork diverges from upstream by intent. Upstream changes
 are brought in by fetching and merging rather than by rewriting history.
 
