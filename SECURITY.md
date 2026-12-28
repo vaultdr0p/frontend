@@ -32,6 +32,13 @@ The Soroban contract it reads lives in
 calls lives in [`vaultdr0p/backend`](https://github.com/vaultdr0p/backend);
 both are unaudited and testnet-only on the same terms.
 
+## Automated scans
+
+- **OSV-Scanner** checks `yarn.lock` on pull requests that change it, `package.json` or `osv-scanner.toml`, and every Monday. Run it locally with `make osv-scan` (needs Docker).
+- **CodeQL** scans the TypeScript and the GitHub Actions workflows on pull requests, on pushes to `develop` and weekly (`.github/workflows/codeql.yml`).
+
+Accepted findings that cannot be fixed by an upgrade are listed, with a justification and an expiry date, in `osv-scanner.toml`.
+
 ## Reporting a vulnerability
 
 **Report privately. Do not open a public issue for a security problem.**
