@@ -13,3 +13,10 @@ docker-build:
 
 docker-push:
 	$(SUDO) docker push $(TAG)
+
+# Scan yarn.lock for known vulnerabilities, as the OSV-Scanner workflow does.
+# Accepted findings are documented in osv-scanner.toml.
+osv-scan:
+	$(SUDO) docker run --rm -v "$(CURDIR):/src:ro" -w /src \
+		ghcr.io/google/osv-scanner@sha256:d643fe87a1690564aad3675d994a2b602b03ac8284f54ee832b2222d0c0c2612 \
+		scan source --config osv-scanner.toml --lockfile yarn.lock

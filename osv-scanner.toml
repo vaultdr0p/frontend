@@ -1,0 +1,73 @@
+# Read by OSV-Scanner (the OSV-Scanner workflow, and `make osv-scan`).
+# Each entry documents a finding that cannot be fixed by an upgrade: why it is
+# accepted, the advisory, and a revisit date. `ignoreUntil` makes the ignore
+# expire on that date, so the scan fails again and the entry must be reviewed.
+# Fix by upgrading (or a same-major `resolutions` entry in package.json) before
+# adding anything here.
+
+# elliptic 6.6.1 - https://osv.dev/GHSA-848j-6mx2-7j84
+# ECDSA signing can produce faulty signatures that, paired with a correct
+# signature over the same input, may leak the private key. Every elliptic
+# release is affected; no patched version exists (checked 2026-12-28).
+#
+# It reaches the bundle only through the Node `crypto` polyfill
+# (crypto-browserify -> create-ecdh / browserify-sign, added by
+# vite-plugin-node-polyfills) and @creit.tech/stellar-wallets-kit ->
+# @hot-wallet/sdk -> @near-js/crypto -> secp256k1. This app never signs with
+# it: src/ calls no crypto.createSign/createECDH and does not import elliptic;
+# Stellar transactions are ed25519 and are signed by the user's wallet, and
+# passkeys go through WebAuthn.
+#
+# Revisit 2027-03-31, or sooner if a fixed elliptic is released.
+[[IgnoredVulns]]
+id = "GHSA-848j-6mx2-7j84"
+ignoreUntil = 2027-03-31
+reason = "elliptic: no fixed release; ECDSA signing is never used by this app (only polyfill/wallet-kit code paths). See osv-scanner.toml."
+
+# stream-json 1.9.1 - https://osv.dev/GHSA-528h-pc64-c93x,
+# https://osv.dev/GHSA-hqr4-qq8f-hg3x, https://osv.dev/GHSA-mjw6-4jj6-33hc
+# Quadratic filters, JSONC comment re-scanning and prototype pollution in the
+# Assembler. Fixed only in stream-json 3.x.
+#
+# It comes from jayson 4.3.0 <- @solana/web3.js <- @hot-wallet/sdk <-
+# @creit.tech/stellar-wallets-kit. jayson loads stream-json only in
+# lib/utils.js (its Node server and stream parsing). @solana/web3.js's browser
+# build imports only jayson/lib/client/browser, which does not load utils.js,
+# and `yarn build` output contains no stream-json code (checked 2026-12-28).
+# jayson 5 drops stream-json, but @solana/web3.js requires jayson ^4.3.0, and
+# stream-json 3 is not API-compatible with jayson 4.
+#
+# Revisit 2027-03-31, or sooner if @solana/web3.js accepts jayson 5.
+[[IgnoredVulns]]
+id = "GHSA-528h-pc64-c93x"
+ignoreUntil = 2027-03-31
+reason = "stream-json via jayson 4: only jayson's Node server code uses it; not in the browser bundle. See osv-scanner.toml."
+
+[[IgnoredVulns]]
+id = "GHSA-hqr4-qq8f-hg3x"
+ignoreUntil = 2027-03-31
+reason = "stream-json via jayson 4: only jayson's Node server code uses it; not in the browser bundle. See osv-scanner.toml."
+
+[[IgnoredVulns]]
+id = "GHSA-mjw6-4jj6-33hc"
+ignoreUntil = 2027-03-31
+reason = "stream-json via jayson 4: only jayson's Node server code uses it; not in the browser bundle. See osv-scanner.toml."
+
+# zod 3.22.4 - https://osv.dev/GHSA-mrhx-c7xc-m3w5
+# Validating an oversized collection against a size constraint can exhaust
+# memory. Fixed only in zod 4.6.6; there is no fixed 3.x release.
+#
+# 3.22.4 is pinned exactly by @reown/appkit-wallet 1.8.21 (its latest, 2.0.0,
+# still pins it), which comes from @reown/appkit 1.8.21, pinned by
+# @creit.tech/stellar-wallets-kit 2.8.0 (latest). Forcing zod 4 into code
+# written against the zod 3 API would break the wallet modal. The validated
+# input is wallet-connection messages inside the user's own browser, so the
+# worst case is the user's own tab running out of memory; no data is exposed.
+# Our other zod copies (eslint-plugin-react-hooks, @coinbase/cdp-sdk) are on
+# fixed 4.x releases.
+#
+# Revisit 2027-03-31, or sooner if @reown/appkit-wallet moves to zod 4.
+[[IgnoredVulns]]
+id = "GHSA-mrhx-c7xc-m3w5"
+ignoreUntil = 2027-03-31
+reason = "zod 3.22.4 pinned by @reown/appkit-wallet with no fixed 3.x; client-side DoS of the user's own tab only. See osv-scanner.toml."

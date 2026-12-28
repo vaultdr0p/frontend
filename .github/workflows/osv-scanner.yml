@@ -1,0 +1,42 @@
+# Checks yarn.lock against the OSV vulnerability database.
+# Accepted, unfixable findings are documented in osv-scanner.toml.
+# Run locally with `make osv-scan` (needs Docker).
+name: OSV-Scanner
+
+on:
+  pull_request:
+    paths:
+      - yarn.lock
+      - package.json
+      - osv-scanner.toml
+      - .github/workflows/osv-scanner.yml
+  schedule:
+    - cron: "23 6 * * 1" # Mondays 06:23 UTC, to catch advisories published since the last change
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  osv-scanner:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Same image and arguments as `make osv-scan`. Pinned by digest
+      # (ghcr.io/google/osv-scanner:v2.8.1) so the scanner cannot change
+      # underneath us; the vulnerability data is fetched fresh on every run.
+      - name: Scan yarn.lock
+        run: |
+          docker run --rm \
+            -v "$PWD:/src:ro" \
+            -w /src \
+            ghcr.io/google/osv-scanner@sha256:d643fe87a1690564aad3675d994a2b602b03ac8284f54ee832b2222d0c0c2612 \
+            scan source --config osv-scanner.toml --lockfile yarn.lock
